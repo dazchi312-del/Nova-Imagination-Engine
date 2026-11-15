@@ -96,6 +96,7 @@ git clone https://github.com/dazchi312-del/Nova-Imagination-Engine.git
 cd Nova-Imagination-Engine
 pip install -e ".[dev]"
 pytest
+```
 
 ## Licensing
 - **Code:** AGPL-3.0 (`LICENSE-CODE`)
