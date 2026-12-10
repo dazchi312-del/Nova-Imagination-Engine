@@ -1,0 +1,269 @@
+import pytest
+
+from nova.embodiment.observation import Observation
+
+
+def test_valid_observation():
+    observation = Observation(
+        source="simulator",
+        data={"distance_m": 2.0},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+
+    assert observation.source == "simulator"
+    assert observation.data == {"distance_m": 2.0}
+    assert observation.timestamp_ns == 1_800_000_000_000_000_000
+    assert observation.monotonic_ns == 500_000_000
+
+def test_invalid_source_type():
+    with pytest.raises(TypeError, match="source must be a string"):
+        Observation(
+            source=123,
+            data={"distance_m": 2.0},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_empty_source():
+    with pytest.raises(ValueError, match="source cannot be empty"):
+        Observation(
+            source="",
+            data={"distance_m": 2.0},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_whitespace_source():
+    with pytest.raises(ValueError, match="source cannot be empty"):
+        Observation(
+            source="   ",
+            data={"distance_m": 2.0},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_data_immutability():
+    """Verify that modifying returned data doesn't affect internal state.
+    
+    Tests:
+    1. Output protection: modifications to returned data don't affect internal state
+    2. Input protection: modifications to source data after initialization don't affect internal state
+    3. Property reassignment protection: source property cannot be reassigned
+    """
+    original_data = {"distance_m": 2.0, "angle_deg": 45.0}
+    observation = Observation(
+        source="sensor",
+        data=original_data,
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    
+    # Test 1: Output protection - Modify the returned data
+    returned_data = observation.data
+    returned_data["distance_m"] = 999.0
+    returned_data["new_field"] = "malicious"
+    
+    # Verify internal state is unchanged
+    assert observation.data == {"distance_m": 2.0, "angle_deg": 45.0}
+    
+    # Test 2: Input protection - Modify source data after initialization
+    original_data["distance_m"] = 777.0
+    original_data["tamper"] = True
+    
+    # Verify observation data is unchanged (independent copy)
+    assert observation.data == {"distance_m": 2.0, "angle_deg": 45.0}
+    
+    # Test 3: Property reassignment protection - Verify properties are read-only
+    with pytest.raises(AttributeError):
+        observation.source = "hacked"
+    
+    with pytest.raises(AttributeError):
+        observation.data = {"hacked": True}
+    
+    with pytest.raises(AttributeError):
+        observation.timestamp_ns = 999_999_999_999_999_999
+    
+    with pytest.raises(AttributeError):
+        observation.monotonic_ns = 999_999_999
+
+def test_invalid_source_type_non_string():
+    """Verify that various non-string types are rejected."""
+    invalid_sources = [None, 123, 45.6, [], {}, object()]
+    
+    for invalid_source in invalid_sources:
+        with pytest.raises(TypeError, match="source must be a string"):
+            Observation(
+                source=invalid_source,
+                data={"distance_m": 2.0},
+                timestamp_ns=1_800_000_000_000_000_000,
+                monotonic_ns=500_000_000
+            )
+
+def test_newline_in_source():
+    """Verify that sources containing only whitespace (including newlines) are rejected."""
+    with pytest.raises(ValueError, match="source cannot be empty"):
+        Observation(
+            source="\n\t\r",
+            data={"distance_m": 2.0},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_nested_data_protection():
+    """Protect nested dictionaries and lists from external modification."""
+    original_data = {
+        "coordinates": {"x": 1.0, "y": 2.0, "z": 3.0},
+        "sensor_readings": [10, 20, 30],
+        "metadata": {"timestamp": "2024-01-01", "flags": [True, False]}
+    }
+    observation = Observation(
+        source="lidar",
+        data=original_data,
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    
+    # Modify nested structures in returned data
+    returned_data = observation.data
+    returned_data["coordinates"]["x"] = 999.0
+    returned_data["sensor_readings"].append(999)
+    returned_data["metadata"]["flags"].append(True)
+    
+    # Verify nested structures are unchanged
+    assert observation.data["coordinates"]["x"] == 1.0
+    assert observation.data["sensor_readings"] == [10, 20, 30]
+    assert observation.data["metadata"]["flags"] == [True, False]
+    
+    # Also verify the original dict passed in wasn't affected
+    assert original_data["coordinates"]["x"] == 1.0
+
+def test_invalid_data_type():
+    """Reject incorrect data types (must be dict or None)."""
+    invalid_data_types = [
+        "string_data",
+        123,
+        45.6,
+        [1, 2, 3],
+        (1, 2, 3),
+        set([1, 2, 3]),
+        object()
+    ]
+    
+    for invalid_data in invalid_data_types:
+        with pytest.raises(TypeError, match="data must be a dictionary or None"):
+            Observation(
+                source="sensor",
+                data=invalid_data,
+                timestamp_ns=1_800_000_000_000_000_000,
+                monotonic_ns=500_000_000
+            )
+
+def test_empty_data():
+    """Reject empty dictionaries as data."""
+    with pytest.raises(ValueError, match="data cannot be empty"):
+        Observation(
+            source="sensor",
+            data={},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_preserve_unknown_reading():
+    """Accept and preserve a None sensor reading for unknown/unavailable data."""
+    observation = Observation(
+        source="gps",
+        data={"distance_m": None},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    
+    assert observation.source == "gps"
+    assert observation.data == {"distance_m": None }
+    assert observation.timestamp_ns == 1_800_000_000_000_000_000
+    assert observation.monotonic_ns == 500_000_000
+
+def test_none_data():
+    with pytest.raises(TypeError):
+        Observation(
+            source="simulator",
+            data=None,
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_invalid_timestamp_type():
+    """Reject non-integer types for timestamp_ns, including Booleans."""
+    invalid_timestamp_types = [
+        "1800000000000000000",
+        1_800_000_000_000_000_000.5,
+        None,
+        [],
+        {},
+        True,
+        False,
+        object()
+    ]
+    
+    for invalid_timestamp in invalid_timestamp_types:
+        with pytest.raises(TypeError, match="timestamp_ns must be an integer"):
+            Observation(
+                source="sensor",
+                data={"distance_m": 2.0},
+                timestamp_ns=invalid_timestamp,
+                monotonic_ns=500_000_000
+            )
+
+def test_negative_timestamp():
+    """Reject negative Unix timestamps."""
+    with pytest.raises(ValueError, match="timestamp_ns cannot be negative"):
+        Observation(
+            source="sensor",
+            data={"distance_m": 2.0},
+            timestamp_ns=-1_800_000_000_000_000_000,
+            monotonic_ns=500_000_000
+        )
+
+def test_invalid_monotonic_type():
+    """Reject non-integer types for monotonic_ns, including Booleans."""
+    invalid_monotonic_types = [
+        "500000000",
+        500_000_000.5,
+        None,
+        [],
+        {},
+        True,
+        False,
+        object()
+    ]
+    
+    for invalid_monotonic in invalid_monotonic_types:
+        with pytest.raises(TypeError, match="monotonic_ns must be an integer"):
+            Observation(
+                source="sensor",
+                data={"distance_m": 2.0},
+                timestamp_ns=1_800_000_000_000_000_000,
+                monotonic_ns=invalid_monotonic
+            )
+
+def test_negative_monotonic():
+    """Reject negative monotonic timestamps."""
+    with pytest.raises(ValueError, match="monotonic_ns cannot be negative"):
+        Observation(
+            source="sensor",
+            data={"distance_m": 2.0},
+            timestamp_ns=1_800_000_000_000_000_000,
+            monotonic_ns=-500_000_000
+        )
+
+def test_zero_timestamps():
+    """Accept zero for both clocks."""
+    observation = Observation(
+        source="sensor",
+        data={"distance_m": 2.0},
+        timestamp_ns=0,
+        monotonic_ns=0
+    )
+    
+    assert observation.timestamp_ns == 0
+    assert observation.monotonic_ns == 0
