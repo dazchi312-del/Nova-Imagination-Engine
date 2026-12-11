@@ -267,3 +267,101 @@ def test_zero_timestamps():
     
     assert observation.timestamp_ns == 0
     assert observation.monotonic_ns == 0
+
+def test_to_dict_fields():
+    """Verify that to_dict returns the correct fields."""
+    observation = Observation(
+        source="sensor",
+        data={"distance_m": 2.0},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = observation.to_dict()
+    assert observation_dict["source"] == "sensor"
+    assert observation_dict["data"] == {"distance_m": 2.0}
+    assert observation_dict["timestamp_ns"] == 1_800_000_000_000_000_000
+    assert observation_dict["monotonic_ns"] == 500_000_000
+
+def test_to_dict_isolated():
+    """Verify that modifying the dictionary returned by to_dict does not affect the original Observation."""
+    observation = Observation(
+        source="sensor",
+        data={"distance_m": 2.0},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = observation.to_dict()
+    observation_dict["data"]["distance_m"] = 3.0
+    assert observation.data["distance_m"] == 2.0
+
+def test_from_dict_roundtrip():
+    """Verify that an Observation can be round-tripped through to_dict and from_dict."""
+    original_observation = Observation(
+        source="sensor",
+        data={"distance_m": 2.0},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = original_observation.to_dict()
+    new_observation = Observation.from_dict(observation_dict)
+    assert new_observation.source == original_observation.source
+    assert new_observation.data == original_observation.data
+    assert new_observation.timestamp_ns == original_observation.timestamp_ns
+    assert new_observation.monotonic_ns == original_observation.monotonic_ns
+
+def test_from_dict_input_protection():
+    """Verify that modifying the dictionary passed to from_dict does not affect the resulting Observation."""
+    observation_dict = {
+        "source": "sensor",
+        "data": {"distance_m": 2.0},
+        "timestamp_ns": 1_800_000_000_000_000_000,
+        "monotonic_ns": 500_000_000
+    }
+    new_observation = Observation.from_dict(observation_dict)
+    observation_dict["data"]["distance_m"] = 3.0
+    assert new_observation.data["distance_m"] == 2.0
+
+def test_from_dict_invalid_type():
+    """Verify that from_dict raises a TypeError when passed a non-dictionary."""
+    with pytest.raises(TypeError):
+        Observation.from_dict("not a dictionary")
+
+def test_from_dict_missing_keys():
+    """Verify that from_dict raises a KeyError when required keys are missing."""
+    incomplete_dict = {
+        "source": "sensor",
+        "data": {"distance_m": 2.0}
+    }
+    with pytest.raises(KeyError):
+        Observation.from_dict(incomplete_dict)
+
+def test_from_dict_extra_keys():
+    """Verify that from_dict ignores extra keys in the input dictionary."""
+    observation_dict = {
+        "source": "sensor",
+        "data": {"distance_m": 2.0},
+        "timestamp_ns": 1_800_000_000_000_000_000,
+        "monotonic_ns": 500_000_000,
+        "extra_key": "extra_value"
+    }
+    observation = Observation.from_dict(observation_dict)
+    assert observation.source == "sensor"
+    assert observation.data == {"distance_m": 2.0}
+    assert observation.timestamp_ns == 1_800_000_000_000_000_000
+    assert observation.monotonic_ns == 500_000_000
+
+def test_from_dict_revalidates():
+    """Verify that from_dict revalidates the input dictionary."""
+    observation_dict = {
+        "source": "sensor",
+        "data": {"distance_m": 2.0},
+        "timestamp_ns": 1_800_000_000_000_000_000,
+        "monotonic_ns": 500_000_000
+    }
+    # Introduce an invalid value
+    observation_dict["timestamp_ns"] = "invalid"
+    with pytest.raises(TypeError):
+        Observation.from_dict(observation_dict)
+
+
+

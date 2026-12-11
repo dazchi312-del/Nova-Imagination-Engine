@@ -70,3 +70,6 @@ experiments/schema_v1_*/
 *.bak
 *.bak.*
 *.bak-*
+
+# Local virtual environments
+*_env/

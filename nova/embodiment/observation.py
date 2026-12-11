@@ -14,24 +14,27 @@ class Observation:
         if not data:
             raise ValueError("data cannot be empty")
 
-        if not isinstance(timestamp_ns, int):
-            raise TypeError("timestamp_ns must be an integer")
-
-        if timestamp_ns < 0:
-            raise ValueError("timestamp_ns cannot be negative")
-
-        if not isinstance(monotonic_ns, int):
-            raise TypeError("monotonic_ns must be an integer")
-
-        if monotonic_ns < 0:
-            raise ValueError("monotonic_ns cannot be negative")
-
-        
-        
+        self._validate_timestamp(timestamp_ns, "timestamp_ns")
+        self._validate_timestamp(monotonic_ns, "monotonic_ns")
         self._source = source
         self._data = copy.deepcopy(data)
         self._timestamp_ns = timestamp_ns
         self._monotonic_ns = monotonic_ns
+
+    @staticmethod
+    def _validate_timestamp(value, name):
+        if type(value) is not int:
+            raise TypeError(f"{name} must be an integer")
+        if value < 0:
+            raise ValueError(f"{name} cannot be negative")
+
+    def to_dict(self):
+        return {
+            "source": self._source,
+            "data": copy.deepcopy(self._data),
+            "timestamp_ns": self._timestamp_ns,
+            "monotonic_ns": self._monotonic_ns
+        }
 
     @property
     def source(self):
