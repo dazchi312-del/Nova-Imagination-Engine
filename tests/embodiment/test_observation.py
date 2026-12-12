@@ -336,7 +336,7 @@ def test_from_dict_missing_keys():
         Observation.from_dict(incomplete_dict)
 
 def test_from_dict_extra_keys():
-    """Verify that from_dict ignores extra keys in the input dictionary."""
+    """Verify that from_dict rejects extra keys in the input dictionary."""
     observation_dict = {
         "source": "sensor",
         "data": {"distance_m": 2.0},
@@ -344,11 +344,8 @@ def test_from_dict_extra_keys():
         "monotonic_ns": 500_000_000,
         "extra_key": "extra_value"
     }
-    observation = Observation.from_dict(observation_dict)
-    assert observation.source == "sensor"
-    assert observation.data == {"distance_m": 2.0}
-    assert observation.timestamp_ns == 1_800_000_000_000_000_000
-    assert observation.monotonic_ns == 500_000_000
+    with pytest.raises(ValueError):
+        Observation.from_dict(observation_dict)
 
 def test_from_dict_revalidates():
     """Verify that from_dict revalidates the input dictionary."""
@@ -362,6 +359,52 @@ def test_from_dict_revalidates():
     observation_dict["timestamp_ns"] = "invalid"
     with pytest.raises(TypeError):
         Observation.from_dict(observation_dict)
+                     
+
+def test_to_dict_nested_isolation():
+    """Verify that modifying the dictionary returned by to_dict does not affect the original Observation."""
+    original_observation = Observation(
+        source="sensor",
+        data={
+            "position": {"x": 1.0, "y": 2.0},
+            "readings": [10, 20,30],
+            "metadata": {"confidence": 0.92, "status": None}
+        }, 
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = original_observation.to_dict()
+    observation_dict["data"]["position"]["x"] = 99.0
+    observation_dict["data"]["readings"][0] = 999
+    observation_dict["data"]["metadata"]["confidence"] = 0.0
+    assert original_observation.data["position"]["x"] == 1.0
+    assert original_observation.data["readings"][0] == 10
+    assert original_observation.data["metadata"]["confidence"] == 0.92
+
+
+def test_from_dict_nested_isolation():
+    """Verify that modifying nested structures in the dictionary passed to from_dict does not affect the resulting Observation."""
+    observation_dict = {
+        "source": "sensor",
+        "data": {
+            "position": {"x": 1.0, "y": 2.0},
+            "readings": [10, 20, 30],
+            "metadata": {"confidence": 0.92, "status": None}    
+        },
+        "timestamp_ns": 1_800_000_000_000_000_000,
+        "monotonic_ns": 500_000_000
+    }
+    new_observation = Observation.from_dict(observation_dict)
+    observation_dict["data"]["position"]["x"] = 99.0
+    observation_dict["data"]["readings"][0] = 999
+    observation_dict["data"]["metadata"]["confidence"] = 0.0
+    assert new_observation.data["position"]["x"] == 1.0
+    assert new_observation.data["readings"][0] == 10
+    assert new_observation.data["metadata"]["confidence"] == 0.92
+    assert new_observation.data["metadata"]["status"] is None
+
+
+
 
 
 

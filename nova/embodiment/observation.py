@@ -19,7 +19,7 @@ class Observation:
         self._source = source
         self._data = copy.deepcopy(data)
         self._timestamp_ns = timestamp_ns
-        self._monotonic_ns = monotonic_ns
+        self._monotonic_ns = monotonic_ns           
 
     @staticmethod
     def _validate_timestamp(value, name):
@@ -30,14 +30,34 @@ class Observation:
 
     def to_dict(self):
         return {
-            "source": self._source,
-            "data": copy.deepcopy(self._data),
-            "timestamp_ns": self._timestamp_ns,
-            "monotonic_ns": self._monotonic_ns
+            "source": self.source,
+            "data": self.data,
+            "timestamp_ns": self.timestamp_ns,
+            "monotonic_ns": self.monotonic_ns
         }
 
+    @classmethod
+    def from_dict(cls, payload):
+        if type(payload) is not dict:
+            raise TypeError("payload must be a dictionary")
+        
+        required_keys = ["source", "data", "timestamp_ns", "monotonic_ns"]
+        missing_keys = [key for key in required_keys if key not in payload]
+        if missing_keys:
+            raise KeyError(f"Missing required keys: {missing_keys}")
+        extra_keys = [key for key in payload if key not in required_keys]
+        if extra_keys:
+            raise ValueError(f"Unexpected keys: {extra_keys}")
+        
+        return cls(
+            source=payload["source"],
+            data=payload["data"],
+            timestamp_ns=payload["timestamp_ns"],
+            monotonic_ns=payload["monotonic_ns"]
+        )
+
     @property
-    def source(self):
+    def source(self):   
         return self._source
 
     @property
