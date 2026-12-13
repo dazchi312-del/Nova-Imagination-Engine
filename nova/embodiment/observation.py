@@ -2,6 +2,18 @@ import copy
 
 
 class Observation:
+    """
+    Represents recorded evidence from a source at a given time.
+
+    Preserves evidence without interpreting its meaning.
+    Protects ordinary mutable sensor data through defensive copying.
+
+    Reconstruction requires a strict top-level schema while
+    allowing flexible content within data.
+
+    Monotonic timestamps are comparable only within a shared
+    clock domain. JSON compatibility is not universally guaranteed.
+    """
     def __init__(self, source, data, timestamp_ns, monotonic_ns):
         if not isinstance(source, str):
             raise TypeError("source must be a string")
@@ -9,7 +21,7 @@ class Observation:
             raise ValueError("source cannot be empty")
         
         if not isinstance(data, dict):
-            raise TypeError("data must be a dictionary or None")
+            raise TypeError("data must be a dictionary")
 
         if not data:
             raise ValueError("data cannot be empty")
@@ -42,12 +54,19 @@ class Observation:
             raise TypeError("payload must be a dictionary")
         
         required_keys = ["source", "data", "timestamp_ns", "monotonic_ns"]
-        missing_keys = [key for key in required_keys if key not in payload]
+        missing_keys = []
+        for key in required_keys:
+            if key not in payload:
+                missing_keys.append(key)
         if missing_keys:
             raise KeyError(f"Missing required keys: {missing_keys}")
-        extra_keys = [key for key in payload if key not in required_keys]
+        extra_keys = []
+        for key in payload:
+            if key not in required_keys:
+                extra_keys.append(key)
         if extra_keys:
             raise ValueError(f"Unexpected keys: {extra_keys}")
+
         
         return cls(
             source=payload["source"],

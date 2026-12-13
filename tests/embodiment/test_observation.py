@@ -1,4 +1,5 @@
 import pytest
+import json
 
 from nova.embodiment.observation import Observation
 
@@ -139,7 +140,7 @@ def test_nested_data_protection():
     assert original_data["coordinates"]["x"] == 1.0
 
 def test_invalid_data_type():
-    """Reject incorrect data types (must be dict or None)."""
+    """Reject incorrect data types (must be dict)."""
     invalid_data_types = [
         "string_data",
         123,
@@ -151,7 +152,7 @@ def test_invalid_data_type():
     ]
     
     for invalid_data in invalid_data_types:
-        with pytest.raises(TypeError, match="data must be a dictionary or None"):
+        with pytest.raises(TypeError, match="data must be a dictionary"):
             Observation(
                 source="sensor",
                 data=invalid_data,
@@ -403,6 +404,62 @@ def test_from_dict_nested_isolation():
     assert new_observation.data["metadata"]["confidence"] == 0.92
     assert new_observation.data["metadata"]["status"] is None
 
+
+def test_roundtrip_distinct_identity():
+    """Verify that a round-trip through to_dict and from_dict produces a distinct Observation instance."""
+    original_observation = Observation(
+        source="sensor",
+        data={"distance_m": 2.0},
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = original_observation.to_dict()
+    new_observation = Observation.from_dict(observation_dict)
+    assert new_observation is not original_observation
+    assert new_observation.to_dict() == original_observation.to_dict()
+
+
+def test_from_dict_flexible_data():
+    """Verify that from_dict correctly handles flexible data formats."""
+    payload = {
+        "source": "lidar",
+        "data": {
+            "distance_m": None,
+            "confidence": 0.92,
+            "objects": ["ball", "wall"],
+            "future_sensor_field": {"reading": 0.0}
+        },
+        "timestamp_ns": 1_800_000_000_000_000_000,
+        "monotonic_ns": 500_000_000
+    }
+    observation = Observation.from_dict(payload)
+    assert observation.data["distance_m"] is None
+    assert observation.data["confidence"] == 0.92
+    assert observation.data["objects"] == ["ball", "wall"]
+    assert observation.data["future_sensor_field"]["reading"] == 0.0
+    assert observation.to_dict() == payload
+
+def test_json_roundtrip():
+    """Verify that an Observation can be serialized to JSON and deserialized back correctly."""
+    original_observation = Observation(
+        source="sensor",
+        data={
+            "distance_m": 2.5,
+            "valid": True,
+            "sector_hits": [0, 3, 5],
+            "fault": None,
+        },
+        timestamp_ns=1_800_000_000_000_000_000,
+        monotonic_ns=500_000_000
+    )
+    observation_dict = original_observation.to_dict()
+    json_text = json.dumps(
+        observation_dict,
+        allow_nan=False
+    )
+    restored_dict = json.loads(json_text)
+    new_observation = Observation.from_dict(restored_dict)
+    assert new_observation.to_dict() == original_observation.to_dict()
 
 
 
